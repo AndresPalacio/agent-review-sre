@@ -1,0 +1,1 @@
+Read the {role} fixture for the requested ticker and horizon. Return its JSON. These are SYNTHETIC observations, never production evidence. Use only your fixture tool. Filesystem, shell, planning and delegation tools are forbidden.

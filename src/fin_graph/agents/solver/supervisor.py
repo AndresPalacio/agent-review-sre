@@ -36,6 +36,7 @@ from fin_graph.agents.solver.control import read_control
 from fin_graph.agents.solver.testing import OfflinePilotModel
 from fin_graph.config.settings import Settings
 from fin_graph.llm.models import build_chat_model, parse_model_spec
+from fin_graph.llm.prompting import load_prompt, render_prompt
 from fin_graph.safety.secrets import redact_value
 
 Role = Literal["supervisor", "fundamentals", "technicals"]
@@ -321,15 +322,7 @@ def _supervisor() -> CompiledStateGraph[Any, Any, Any, Any]:
         name="async-fin-supervisor",
         model=model,
         context_schema=PilotContext,
-        system_prompt=(
-            "Coordinate a bounded read-only equity analysis with fundamentals and technicals "
-            "children. "
-            "All observations are SYNTHETIC FIXTURES, including with a real provider model. "
-            "Start at most two children. Return task IDs promptly. Use tracked IDs for updates and "
-            "cancellation. Never override a pending human approval. Report synthetic notifications "
-            "evidence. Follow new user instructions and preserve their ticker and horizon. "
-            "Never recommend a trade: this pilot only gathers synthetic analyst scores."
-        ),
+        system_prompt=load_prompt("fin_graph.agents.solver", "prompts/supervisor.md"),
         middleware=[
             PilotGuard(
                 role="supervisor",
@@ -367,10 +360,8 @@ def make_solver_child(
         tools=[_fixture_tool(role)],
         context_schema=PilotContext,
         name=f"async-fin-{role}",
-        system_prompt=(
-            f"Read the {role} fixture for the requested ticker and horizon. Return its JSON. "
-            "These are SYNTHETIC observations, never production evidence. Use only your fixture "
-            "tool. Filesystem, shell, planning and delegation tools are forbidden."
+        system_prompt=render_prompt(
+            load_prompt("fin_graph.agents.solver", "prompts/child.md"), role=role
         ),
         middleware=middleware,
     )

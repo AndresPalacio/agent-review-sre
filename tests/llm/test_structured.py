@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+import json
 from typing import Literal
 
 import pytest
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_ollama import ChatOllama
 from pydantic import BaseModel, Field
 
@@ -55,6 +56,28 @@ async def test_plain_reply_with_json_recovers_when_native_output_fails() -> None
     retry_system = model.calls[1][0].content
     assert "JSON Schema" in str(retry_system)
     assert '"confidence"' in str(retry_system)
+
+
+async def test_text_retry_preserves_literal_prompt_and_builds_fresh_messages() -> None:
+    instructions = 'Use {"example": "{ticker}"} to score the ticker. '
+    payload = {"ticker": "CAFÉ", "label": "{ticker}"}
+    model = ScriptedChatModel(
+        responses=[AIMessage(content="Try again."), AIMessage(content=json.dumps(_VALID))]
+    )
+
+    result = await structured_call(model, Signal, instructions, payload, _neutral)
+
+    assert result.source == "text"
+    native, retry = model.calls
+    expected_payload = HumanMessage(content='{"label": "{ticker}", "ticker": "CAFÉ"}')
+    assert native == [SystemMessage(content=instructions), expected_payload]
+    retry_system, retry_human = retry
+    assert isinstance(retry_system, SystemMessage)
+    assert str(retry_system.content).startswith(f"{instructions}\n\nAnswer with one JSON object")
+    _, _, schema = str(retry_system.content).partition("\nSCHEMA:\n")
+    assert json.loads(schema) == Signal.model_json_schema()
+    assert retry_human == expected_payload
+    assert retry_human is not native[1]
 
 
 async def test_fallback_receives_the_reason_and_is_marked_degraded() -> None:

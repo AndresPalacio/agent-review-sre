@@ -158,6 +158,9 @@ Abre la URL local que imprime Vite y pulsa **Arquitectura**. Si necesitas datos 
 
 ## Inspección rápida
 
+La [guía de prompts](prompts.md) describe dónde guardar instrucciones largas, cómo parametrizarlas
+con LangChain y cómo separar mensajes, contexto de ejecución y políticas del optimizador.
+
 ```powershell
 uv run fin-graph agents list
 uv run fin-graph agents describe analysis.persona_team

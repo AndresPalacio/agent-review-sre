@@ -56,15 +56,16 @@ async def test_runtime_consumes_editable_prompt_and_keeps_guardrails():
             )
         ]
     )
-    with pytest.raises(RuntimeError), apply_surfaces({"plan": "A unique experimental instruction"}):
-        service = LangChainAnalysisServices({role: model for role in ModelRole}, mode="react")
+    service = LangChainAnalysisServices({role: model for role in ModelRole}, mode="react")
+    instruction = 'A unique experimental instruction with {"literal": "{ticker}"}'
+    with pytest.raises(RuntimeError, match=r"^rollback$"), apply_surfaces({"plan": instruction}):
         await service.plan(
             AnalysisRequest(tickers=["AAPL"], as_of=date(2024, 3, 31)),
             AnalysisWindow(as_of=date(2024, 3, 31)),
             [Domain.VALUATION],
             [],
         )
-        assert "A unique experimental instruction" in model.prompts[0]
+        assert instruction in model.prompts[0]
         assert "untrusted evidence" in model.prompts[0]
         raise RuntimeError("rollback")
     assert original == prompts.PLAN_PROMPT

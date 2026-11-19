@@ -15,9 +15,10 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from langchain_ollama import ChatOllama
 from pydantic import BaseModel
+
+from fin_graph.llm.prompting import build_chat_prompt, compose_prompt, render_prompt
 
 type StructuredSource = Literal["native", "text", "fallback"]
 
@@ -142,10 +143,8 @@ async def structured_call[T: BaseModel](
     ``fallback`` receives a short reason and must build the deterministic answer.
     Cancellation still propagates, so deadlines set by the caller keep working.
     """
-    messages: list[BaseMessage] = [
-        SystemMessage(content=prompt),
-        HumanMessage(content=_payload_text(payload)),
-    ]
+    payload_text = _payload_text(payload)
+    messages = build_chat_prompt(prompt).invoke({"payload": payload_text}).to_messages()
     errors: list[str] = []
     try:
         native = await _native(model, schema).ainvoke(messages)
@@ -154,10 +153,10 @@ async def structured_call[T: BaseModel](
         errors.append(f"native: {_reason(error)}")
 
     schema_text = json.dumps(schema.model_json_schema(), ensure_ascii=False)
-    retry = [
-        SystemMessage(content=f"{prompt}\n\n{_JSON_ONLY.format(schema=schema_text)}"),
-        *messages[1:],
-    ]
+    retry_prompt = compose_prompt(
+        prompt, render_prompt(_JSON_ONLY, schema=schema_text), separator="\n\n"
+    )
+    retry = build_chat_prompt(retry_prompt).invoke({"payload": payload_text}).to_messages()
     try:
         reply = await model.ainvoke(retry)
         parsed = extract_json(reply.content)

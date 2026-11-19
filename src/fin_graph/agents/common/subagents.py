@@ -17,6 +17,8 @@ from langgraph.store.base import BaseStore
 from langgraph.types import Checkpointer
 
 from fin_graph.agents.common.factory import make_agent
+from fin_graph.agents.common.prompts import DEFAULT_SUPERVISOR_PROMPT
+from fin_graph.llm.prompting import render_prompt
 
 
 @dataclass(frozen=True)
@@ -31,10 +33,7 @@ class SubagentSpec:
 def default_supervisor_prompt(subagents: Sequence[SubagentSpec]) -> str:
     """The coordinator prompt used when the caller supplies none."""
     names = ", ".join(spec.name for spec in subagents)
-    return (
-        "You coordinate a team of specialists. Delegate work to them via the task tool "
-        f"({names}) and answer the user only once the delegated work is done."
-    )
+    return render_prompt(DEFAULT_SUPERVISOR_PROMPT, names=names)
 
 
 def make_supervisor(

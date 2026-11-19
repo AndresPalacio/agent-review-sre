@@ -33,6 +33,13 @@ def test_wheel_contains_app_static_and_every_compatibility_namespace(tmp_path: P
         assert any(name.startswith("fin_graph/server/static/assets/") for name in names)
         for namespace in ("fin_graph/", "src/", "v2/", "app/"):
             assert any(name.startswith(namespace) for name in names)
+        for resource in (
+            "agents/chat/prompts/supervisor.md",
+            "agents/solver/prompts/supervisor.md",
+            "agents/solver/prompts/child.md",
+            "agents/analysis/prompts/persona.md",
+        ):
+            assert f"fin_graph/{resource}" in names
         lowered_names = [name.lower() for name in names]
         assert not any("ai-hedge-fund" in name for name in lowered_names)
         assert not any(name.endswith("optimization/fin.toml") for name in lowered_names)
@@ -76,6 +83,7 @@ builtins.__import__ = guarded_import
 import fin_graph
 from fin_graph.cli.main import app
 from fin_graph.evals.market import runner as market_runner
+from fin_graph.llm.prompting import load_prompt, render_prompt
 from fin_graph.server.factory import RuntimeProfile
 from src.main import run_hedge_fund
 from app.backend.main import app as legacy_app
@@ -85,6 +93,18 @@ assert legacy_app.title
 assert RuntimeProfile.local(data_dir=root / 'data').backend == 'sqlite'
 assert app.info.help
 assert market_runner.run_equity_suite
+assert 'Eres un copiloto' in load_prompt('fin_graph.agents.chat', 'prompts/supervisor.md')
+assert 'SYNTHETIC FIXTURES' in load_prompt('fin_graph.agents.solver', 'prompts/supervisor.md')
+child = render_prompt(
+    load_prompt('fin_graph.agents.solver', 'prompts/child.md'), role='fundamentals',
+)
+assert 'Read the fundamentals fixture' in child
+persona = render_prompt(
+    load_prompt('fin_graph.agents.analysis', 'prompts/persona.md'),
+    display_name='Reader {literal}', description='Test reader', investing_style='Use evidence.',
+)
+assert 'Reader {literal}' in persona
+assert 'Return narrative only.' in persona
 """
     environment = os.environ.copy()
     environment.pop("PYTHONPATH", None)
